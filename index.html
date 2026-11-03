@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mix &amp; Match</title>
+  <meta name="description" content="Match the artist to the hit song or album. Chart toppers from the 70s to today.">
+  <meta name="theme-color" content="#1c1410">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mix &amp; Match">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Setup -->
+  <section id="setupScreen" class="screen">
+    <header class="hero">
+      <div class="stripes" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <h1>Mix <span class="amp">&amp;</span> Match</h1>
+      <p class="tagline">Who had the hit? Match the artist to the song.</p>
+    </header>
+
+    <main>
+      <button id="resumeBtn" class="primary wide" hidden>Resume game</button>
+
+      <div class="card">
+        <h2>Players</h2>
+        <ul id="playerList" class="player-list"></ul>
+        <form id="addPlayerForm" class="add-row">
+          <input id="newPlayer" type="text" maxlength="20" placeholder="Add a player" aria-label="Player name" autocomplete="off" enterkeyhint="done">
+          <button class="secondary" type="submit">Add</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Cards</h2>
+        <div class="segmented wide" role="group" aria-label="Match artists to">
+          <button type="button" data-content="songs">Songs</button>
+          <button type="button" data-content="albums">Albums</button>
+          <button type="button" data-content="both">Both</button>
+        </div>
+        <div>
+          <p class="field-label">Decades</p>
+          <div id="decadeGroup" class="chips" role="group" aria-label="Decades"></div>
+        </div>
+        <div class="field">
+          <span class="field-label">Pairs per board</span>
+          <div class="segmented" role="group" id="pairsGroup"></div>
+        </div>
+        <div class="field">
+          <span id="boardsLabel" class="field-label">Boards</span>
+          <div class="segmented" role="group" id="boardsGroup"></div>
+        </div>
+        <p id="cardCount" class="help"></p>
+      </div>
+
+      <button id="startBtn" class="primary wide big">Start game</button>
+      <button id="howBtn" class="ghost wide">How to play</button>
+    </main>
+  </section>
+
+  <!-- A board -->
+  <section id="playScreen" class="screen" hidden>
+    <header class="topbar">
+      <button id="quitBtn" class="ghost" aria-label="End game">✕</button>
+      <p id="roundLabel" class="round-label"></p>
+      <span class="topbar-spacer"></span>
+    </header>
+
+    <main>
+      <ul id="scoreboard" class="scoreboard"></ul>
+      <p id="turnLabel" class="turn-label"></p>
+      <p id="boardScore" class="board-score"></p>
+
+      <div class="board-head" aria-hidden="true">
+        <span>Artist</span>
+        <span id="titleHead">Song</span>
+      </div>
+      <div id="board" class="board"></div>
+
+      <p id="resultLabel" class="result" hidden></p>
+
+      <div class="actions">
+        <button id="nextBtn" class="primary wide big" hidden>Next board</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- Winner -->
+  <section id="winScreen" class="screen" hidden>
+    <main class="win">
+      <p class="trophy" aria-hidden="true">🏆</p>
+      <h1 id="winnerName"></h1>
+      <p id="winnerNote" class="tagline"></p>
+      <ol id="standings" class="standings"></ol>
+      <button id="againBtn" class="primary wide big">Play again</button>
+      <button id="newGameBtn" class="ghost wide">Change players or settings</button>
+    </main>
+  </section>
+
+  <!-- How to play -->
+  <dialog id="howDialog" class="sheet">
+    <form method="dialog">
+      <p class="sheet-title">How to play</p>
+      <div class="sheet-body">
+        <p><strong>Match them up.</strong> Each board has artists down the left and their hits down the right, all shuffled. Tap an artist, then tap the song or album they had a hit with (or the other way round).</p>
+        <p><strong>Scoring.</strong> Each right match scores 10 points and each wrong guess costs 5. Clear a board without a wrong guess for a 20 point bonus.</p>
+        <p><strong>Taking turns.</strong> With more than one player, everyone plays their own board in turn. Most points after the last board wins.</p>
+        <p><strong>The hits.</strong> Billboard chart hits from the 1970s to today. Pick the decades you know best.</p>
+      </div>
+      <button value="ok" class="primary wide">Got it</button>
+    </form>
+  </dialog>
+
+  <!-- Are-you-sure prompt -->
+  <dialog id="confirmDialog" class="sheet">
+    <form method="dialog">
+      <p class="sheet-title">End this game?</p>
+      <p class="sheet-message">Scores will be lost.</p>
+      <div class="sheet-row">
+        <button value="cancel" class="secondary">Keep playing</button>
+        <button value="ok" class="danger">End game</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
