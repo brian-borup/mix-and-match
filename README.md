@@ -10,6 +10,7 @@ On an iPhone, open that link in Safari, tap **Share → Add to Home Screen**. It
 
 - Each board has artists down the left and their hits down the right, shuffled. Tap an artist, then the song or album that goes with it (or the other way round). A right match turns both cards the same colour and slides them side by side, showing the year.
 - Each right match scores 10 points and each wrong guess costs 5. Clear a board without a wrong guess for a 20 point bonus.
+- A right match plays a ding, a wrong guess a low bwomp, and clearing a board a little fanfare (with extra sparkle for a perfect board). The sounds are made in the app with Web Audio, so there are no sound files and they work offline. Tap 🔊 at the top of a board to turn them off; the setting is remembered. On an iPhone they follow the silent switch.
 - Play solo, or add players to take turns: everyone plays their own board, and most points after the last board wins.
 - Choose songs, albums or both, which decades to play from (70s to today), 4, 6 or 8 pairs per board, and 1, 3 or 5 boards.
 

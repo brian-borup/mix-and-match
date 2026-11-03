@@ -165,7 +165,6 @@ input[type="text"] {
 /* A board */
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0; }
 .topbar .ghost { width: 48px; font-size: 1.2rem; color: var(--muted); }
-.topbar-spacer { width: 48px; }
 .round-label { margin: 0; font-weight: 700; color: var(--muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.06em; }
 
 .scoreboard {

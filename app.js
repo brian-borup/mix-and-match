@@ -22,6 +22,7 @@ const els = {
   howBtn: $('#howBtn'),
   howDialog: $('#howDialog'),
   quitBtn: $('#quitBtn'),
+  soundBtn: $('#soundBtn'),
   confirmDialog: $('#confirmDialog'),
   roundLabel: $('#roundLabel'),
   scoreboard: $('#scoreboard'),
@@ -64,7 +65,7 @@ const titleKey = (title) => title.toLowerCase().replace(/\(.*?\)/g, '').replace(
 
 // ---- State ----
 // settings: { players: [name], content: 'songs' | 'albums' | 'both',
-//   decades: [1970, ...], pairs, boards }
+//   decades: [1970, ...], pairs, boards, sound }
 // game (while playing): {
 //   content, decades, pairs, target, players: [{ name, score, misses, perfect }],
 //   used: [cardIndex], turn, round,
@@ -74,7 +75,7 @@ const titleKey = (title) => title.toLowerCase().replace(/\(.*?\)/g, '').replace(
 
 function loadState() {
   const fresh = {
-    settings: { players: [], content: 'songs', decades: [...DECADES], pairs: 6, boards: 3 },
+    settings: { players: [], content: 'songs', decades: [...DECADES], pairs: 6, boards: 3, sound: true },
     game: null,
   };
   try {
@@ -401,7 +402,12 @@ function tapCard(side, pair) {
     // Slide the title into the row beside its artist.
     const row = board.titles.indexOf(pair);
     [board.titles[row], board.titles[pair]] = [board.titles[pair], board.titles[row]];
-    if (matchedCount(board) === board.cards.length) finishBoard();
+    if (matchedCount(board) === board.cards.length) {
+      finishBoard();
+      playSound('cleared', board.misses === 0);
+    } else {
+      playSound('match');
+    }
     save();
     withTransition(renderPlay);
     buzz(15);
@@ -409,6 +415,7 @@ function tapCard(side, pair) {
   }
 
   board.misses++;
+  playSound('wrong');
   save();
   renderPlay();
   const artistPair = side === 'artist' ? pair : other.pair;
@@ -432,6 +439,67 @@ function finishBoard() {
   if (board.misses === 0) player.perfect++;
   game.phase = 'done';
 }
+
+// ---- Sounds ----
+// Short tones made on the fly with Web Audio, so there are no files to load
+// and they work offline. The audio starts inside a tap, which iOS requires.
+
+let audioCtx = null;
+
+function tone(freq, start, length, { type = 'triangle', volume = 0.18, slideTo } = {}) {
+  const t = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + length);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + length + 0.02);
+}
+
+const SOUNDS = {
+  // A bright two-note "ding-ding" going up
+  match: () => {
+    tone(659, 0, 0.14);
+    tone(988, 0.08, 0.3);
+  },
+  // A low "bwomp" sliding down
+  wrong: () => {
+    tone(196, 0, 0.32, { type: 'square', volume: 0.07, slideTo: 98 });
+    tone(147, 0.02, 0.3, { type: 'sawtooth', volume: 0.05, slideTo: 73 });
+  },
+  // A rising arpeggio when the last pair is matched, with a sparkle on top for a perfect board
+  cleared: (perfect) => {
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.35));
+    if (perfect) [1319, 1568, 2093].forEach((f, i) => tone(f, 0.4 + i * 0.07, 0.3, { type: 'sine', volume: 0.1 }));
+  },
+};
+
+function playSound(name, ...args) {
+  if (!state.settings.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    SOUNDS[name](...args);
+  } catch { /* no Web Audio; play silently */ }
+}
+
+function renderSoundBtn() {
+  const on = state.settings.sound;
+  els.soundBtn.textContent = on ? '🔊' : '🔇';
+  els.soundBtn.setAttribute('aria-label', on ? 'Turn sounds off' : 'Turn sounds on');
+}
+
+els.soundBtn.addEventListener('click', () => {
+  state.settings.sound = !state.settings.sound;
+  save();
+  renderSoundBtn();
+  playSound('match');
+});
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -520,6 +588,7 @@ els.newGameBtn.addEventListener('click', () => {
 // ---- Start up ----
 
 renderSetup();
+renderSoundBtn();
 if (state.game && state.game.over) renderWin();
 else show(els.setupScreen);
 
