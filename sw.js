@@ -1,5 +1,5 @@
 // Bump this version whenever app files change so phones pick up the update.
-const CACHE = 'mix-and-match-v4';
+const CACHE = 'mix-and-match-v5';
 const FILES = [
   './',
   'index.html',
