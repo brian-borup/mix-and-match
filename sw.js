@@ -1,11 +1,12 @@
 // Bump this version whenever app files change so phones pick up the update.
-const CACHE = 'mix-and-match-v2';
+const CACHE = 'mix-and-match-v4';
 const FILES = [
   './',
   'index.html',
   'styles.css',
   'app.js',
-  'data.js',
+  'songs.js',
+  'albums.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

@@ -32,6 +32,8 @@ const els = {
   board: $('#board'),
   resultLabel: $('#resultLabel'),
   nextBtn: $('#nextBtn'),
+  previewNote: $('#previewNote'),
+  audio: $('#audio'),
   winnerName: $('#winnerName'),
   winnerNote: $('#winnerNote'),
   standings: $('#standings'),
@@ -40,11 +42,12 @@ const els = {
 };
 
 // ---- Cards ----
-// SONGS and ALBUMS (from data.js) are lists of [year, title, artist]. Every
+// SONGS (from songs.js) is a list of [year, title, artist, appleTrackId or
+// null] and ALBUMS (from albums.js) a list of [year, title, artist]. Every
 // card is one of them, numbered songs first, then albums.
 
 const CARDS = [
-  ...SONGS.map(([year, title, artist]) => ({ kind: 'song', year, title, artist })),
+  ...SONGS.map(([year, title, artist, id]) => ({ kind: 'song', year, title, artist, id })),
   ...ALBUMS.map(([year, title, artist]) => ({ kind: 'album', year, title, artist })),
 ];
 
@@ -211,7 +214,7 @@ function renderSetup() {
   if (!settings.decades.length) els.cardCount.textContent = 'Pick at least one decade.';
   else if (count < settings.pairs * 2) els.cardCount.textContent = `Only ${count} ${what} to pick from. Add a decade or pick fewer pairs.`;
   else els.cardCount.textContent = `${count.toLocaleString('en-US')} ${what} to match.`;
-  els.startBtn.disabled = count < settings.pairs * 2;
+  els.startBtn.disabled = settings.players.length === 0 || count < settings.pairs * 2;
 
   els.resumeBtn.hidden = !(state.game && !state.game.over);
 }
@@ -237,6 +240,7 @@ for (const b of $$('[data-content]')) {
 els.howBtn.addEventListener('click', () => els.howDialog.showModal());
 els.startBtn.addEventListener('click', startGame);
 els.resumeBtn.addEventListener('click', () => {
+  if (state.game.phase === 'done') fetchBoardClips(state.game.board);
   show(els.playScreen);
   renderPlay();
 });
@@ -245,16 +249,17 @@ els.resumeBtn.addEventListener('click', () => {
 
 // The card picked first, waiting for its partner: { side: 'artist' | 'title', pair }.
 let selected = null;
+// The pair matched by the last tap, which pops into place once.
+let justMatched = null;
 
 function startGame() {
   const { settings } = state;
-  const names = settings.players.length ? settings.players : ['You'];
   state.game = {
     content: settings.content,
     decades: [...settings.decades],
     pairs: settings.pairs,
     target: settings.boards,
-    players: names.map((name) => ({ name, score: 0, misses: 0, perfect: 0 })),
+    players: settings.players.map((name) => ({ name, score: 0, misses: 0, perfect: 0 })),
     used: [],
     turn: 0,
     round: 1,
@@ -300,8 +305,9 @@ function renderPlay() {
 
   els.turnLabel.textContent = multi ? `${game.players[game.turn].name}'s turn` : 'Match each artist to their hit';
   const left = board.cards.length - matchedCount(board);
+  const canListen = board.cards.some((i) => CARDS[i].id);
   els.boardScore.textContent = done
-    ? `${boardPoints(board)} points this board`
+    ? `${boardPoints(board)} points this board${canListen ? ' · tap a song to hear it' : ''}`
     : `${boardPoints(board)} points · ${left} to go${board.misses ? ` · ${board.misses} wrong` : ''}`;
   els.titleHead.textContent = { songs: 'Song', albums: 'Album', both: 'Song or album' }[game.content];
 
@@ -328,37 +334,41 @@ function renderBoard() {
   const both = game.content === 'both';
   const cells = [];
 
-  board.cards.forEach((cardIndex, row) => {
+  board.cards.forEach((artistCard, row) => {
     // Artist of pair `row`
-    const artist = CARDS[cardIndex];
     cells.push(cardButton('artist', row, board.matched[row], () => {
       const name = document.createElement('span');
       name.className = 'artist-name';
-      name.textContent = artist.artist;
+      name.textContent = CARDS[artistCard].artist;
       return [name];
     }));
 
     // Whichever title currently sits in this row
     const pair = board.titles[row];
-    const c = CARDS[board.cards[pair]];
-    cells.push(cardButton('title', pair, board.matched[pair], (matched) => {
+    const titleCard = board.cards[pair];
+    const c = CARDS[titleCard];
+    const tile = cardButton('title', pair, board.matched[pair], (matched) => {
       const parts = [];
+      const title = document.createElement('span');
+      title.className = `title-name ${c.kind}`;
+      title.textContent = c.kind === 'song' ? `“${c.title}”` : c.title;
+      parts.push(title);
       if (both || matched) {
         const tag = document.createElement('span');
         tag.className = 'tag';
         tag.textContent = [both ? (c.kind === 'song' ? 'Song' : 'Album') : '', matched ? c.year : ''].filter(Boolean).join(' · ');
         parts.push(tag);
       }
-      const title = document.createElement('span');
-      title.className = `title-name ${c.kind}`;
-      title.textContent = c.kind === 'song' ? `“${c.title}”` : c.title;
-      parts.unshift(title);
       return parts;
-    }));
+    });
+    // Once the board is cleared, songs with a clip on Apple Music can be played.
+    if (game.phase === 'done' && c.id) makePlayable(tile, titleCard);
+    cells.push(tile);
   });
 
   els.board.style.setProperty('--rows', board.cards.length);
   els.board.replaceChildren(...cells);
+  justMatched = null;
 }
 
 // One card on the board. Matched cards share a colour with their partner.
@@ -372,6 +382,7 @@ function cardButton(side, pair, matchOrder, content) {
   const matched = matchOrder >= 0;
   if (matched) {
     b.classList.add('matched', `c${matchOrder % 8}`);
+    if (pair === justMatched) b.classList.add('just');
     b.disabled = true;
   } else {
     const isSelected = selected && selected.side === side && selected.pair === pair;
@@ -399,6 +410,7 @@ function tapCard(side, pair) {
 
   if (other.pair === pair) {
     board.matched[pair] = matchedCount(board);
+    justMatched = pair;
     // Slide the title into the row beside its artist.
     const row = board.titles.indexOf(pair);
     [board.titles[row], board.titles[pair]] = [board.titles[pair], board.titles[row]];
@@ -438,6 +450,7 @@ function finishBoard() {
   player.misses += board.misses;
   if (board.misses === 0) player.perfect++;
   game.phase = 'done';
+  fetchBoardClips(board);
 }
 
 // ---- Sounds ----
@@ -501,6 +514,109 @@ els.soundBtn.addEventListener('click', () => {
   playSound('match');
 });
 
+// ---- Previews ----
+// Once a board is cleared, each song on it can play a 30-second clip from
+// Apple. The clip's address comes from the iTunes lookup API, fetched for the
+// whole board as soon as it's cleared so a tap can start the music straight
+// away (iOS only allows audio to start directly from a tap).
+
+const clips = new Map();     // track id → Promise of the clip's address ('' if none)
+const clipReady = new Map(); // track id → the address, once it has arrived
+let pendingClip = null;      // card waiting for its clip to arrive
+
+function getClip(id) {
+  if (!clips.has(id)) {
+    const request = fetch(`https://itunes.apple.com/lookup?country=US&entity=song&id=${id}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data) => {
+        const hit = data.results.find((r) => r.kind === 'song') || {};
+        clipReady.set(id, hit.previewUrl || '');
+        return hit.previewUrl || '';
+      });
+    request.catch(() => clips.delete(id)); // let a later tap retry
+    clips.set(id, request);
+  }
+  return clips.get(id);
+}
+
+function fetchBoardClips(board) {
+  for (const i of board.cards) if (CARDS[i].id) getClip(CARDS[i].id).catch(() => {});
+}
+
+const playingCard = () => (els.audio.paused ? null : Number(els.audio.dataset.card));
+
+function stopPreview() {
+  pendingClip = null;
+  els.audio.pause();
+  els.audio.removeAttribute('src');
+  delete els.audio.dataset.card;
+  els.audio.load();
+  els.previewNote.textContent = '';
+}
+
+function startClip(cardIndex, src) {
+  pendingClip = null;
+  els.audio.dataset.card = cardIndex;
+  els.audio.src = src;
+  els.audio.play().catch(() => {
+    els.previewNote.textContent = 'Tap the song again to play it.';
+    renderBoard();
+  });
+}
+
+function togglePreview(cardIndex) {
+  const c = CARDS[cardIndex];
+  els.previewNote.textContent = '';
+  if (playingCard() === cardIndex) { els.audio.pause(); return; }
+  const known = clipReady.get(c.id);
+  if (known) { startClip(cardIndex, known); return; }
+  if (known === '') { els.previewNote.textContent = `Apple has no clip of “${c.title}”.`; return; }
+
+  // Not fetched yet: show it loading and play when it arrives.
+  els.audio.pause();
+  pendingClip = cardIndex;
+  renderBoard();
+  getClip(c.id).then((src) => {
+    if (pendingClip !== cardIndex) return;
+    if (src) startClip(cardIndex, src);
+    else { pendingClip = null; els.previewNote.textContent = `Apple has no clip of “${c.title}”.`; renderBoard(); }
+  }).catch(() => {
+    if (pendingClip !== cardIndex) return;
+    pendingClip = null;
+    els.previewNote.textContent = 'Couldn\'t load the song. Check your connection and try again.';
+    renderBoard();
+  });
+}
+
+// Turns a cleared song card into a play button, showing ▶, ❚❚ or … for its clip.
+function makePlayable(tile, cardIndex) {
+  const c = CARDS[cardIndex];
+  const now = playingCard() === cardIndex ? 'playing' : pendingClip === cardIndex ? 'loading' : 'stopped';
+  tile.disabled = false;
+  tile.classList.add('playable', now);
+  tile.setAttribute('aria-label', `${now === 'playing' ? 'Pause' : 'Play'} “${c.title}” by ${c.artist}`);
+  const icon = document.createElement('span');
+  icon.className = 'play-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  tile.append(icon);
+  tile.addEventListener('click', () => togglePreview(cardIndex));
+}
+
+els.audio.addEventListener('play', () => {
+  const c = CARDS[Number(els.audio.dataset.card)];
+  if (c && 'mediaSession' in navigator && window.MediaMetadata) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: c.title, artist: c.artist, album: 'Mix & Match' });
+  }
+});
+for (const type of ['playing', 'pause', 'ended']) {
+  els.audio.addEventListener(type, () => { if (state.game && state.game.phase === 'done') renderBoard(); });
+}
+els.audio.addEventListener('error', () => {
+  if (!els.audio.getAttribute('src')) return;
+  els.previewNote.textContent = 'Couldn\'t play that clip.';
+  renderBoard();
+});
+
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // Animate cards to their new places where the browser can.
@@ -521,6 +637,7 @@ function isGameOver() {
 
 els.nextBtn.addEventListener('click', () => {
   const game = state.game;
+  stopPreview();
   if (isGameOver()) {
     game.over = true;
     save();
@@ -539,6 +656,7 @@ els.nextBtn.addEventListener('click', () => {
 els.quitBtn.addEventListener('click', () => els.confirmDialog.showModal());
 els.confirmDialog.addEventListener('close', () => {
   if (els.confirmDialog.returnValue !== 'ok') return;
+  stopPreview();
   state.game = null;
   save();
   renderSetup();

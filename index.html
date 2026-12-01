@@ -81,6 +81,7 @@
         <span id="titleHead">Song</span>
       </div>
       <div id="board" class="board"></div>
+      <p id="previewNote" class="help preview-note" role="status"></p>
 
       <p id="resultLabel" class="result" hidden></p>
 
@@ -110,7 +111,7 @@
         <p><strong>Match them up.</strong> Each board has artists down the left and their hits down the right, all shuffled. Tap an artist, then tap the song or album they had a hit with (or the other way round).</p>
         <p><strong>Scoring.</strong> Each right match scores 10 points and each wrong guess costs 5. Clear a board without a wrong guess for a 20 point bonus. Tap 🔊 at the top to turn the sounds off or on.</p>
         <p><strong>Taking turns.</strong> With more than one player, everyone plays their own board in turn. Most points after the last board wins.</p>
-        <p><strong>The hits.</strong> Billboard chart hits from the 1970s to today. Pick the decades you know best.</p>
+        <p><strong>The hits.</strong> Billboard chart hits from the 1970s to today. Pick the decades you know best. Once a board is cleared, tap a song to hear a 30-second clip (needs an internet connection).</p>
       </div>
       <button value="ok" class="primary wide">Got it</button>
     </form>
@@ -128,7 +129,9 @@
     </form>
   </dialog>
 
-  <script src="data.js"></script>
+  <audio id="audio" preload="none"></audio>
+  <script src="songs.js"></script>
+  <script src="albums.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

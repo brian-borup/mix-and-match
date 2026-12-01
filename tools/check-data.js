@@ -1,11 +1,13 @@
-// Checks data.js for mistakes: duplicates, odd years, self-titled albums, and
-// artists spelled two ways. Run:  node tools/check-data.js
+// Checks tools/song-list.js and albums.js for mistakes: duplicates, odd
+// years, self-titled albums, and artists spelled two ways.
+// Run:  node tools/check-data.js
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8');
-const { SONGS, ALBUMS } = vm.runInNewContext(`${source}; ({ SONGS, ALBUMS })`);
+const SONGS = require('./song-list');
+const source = fs.readFileSync(path.join(__dirname, '..', 'albums.js'), 'utf8');
+const { ALBUMS } = vm.runInNewContext(`${source}; ({ ALBUMS })`);
 
 const thisYear = new Date().getFullYear();
 let problems = 0;
@@ -16,7 +18,9 @@ for (const [label, list] of [['Songs', SONGS], ['Albums', ALBUMS]]) {
   const seen = new Set();
   for (const entry of list) {
     const [year, title, artist] = entry;
-    if (entry.length !== 3 || !title || !artist) warn(`Bad entry: ${JSON.stringify(entry)}`);
+    // A song may name a fourth field, the artist as Apple Music credits them.
+    const fields = label === 'Songs' ? [3, 4] : [3];
+    if (!fields.includes(entry.length) || !title || !artist) warn(`Bad entry: ${JSON.stringify(entry)}`);
     if (!(year >= 1970 && year <= thisYear)) warn(`Odd year: ${year} ${title}`);
     if (/\bfeat\.|\bft\./i.test(artist)) warn(`Credit the lead artist only: ${artist}`);
     const key = `${title} — ${artist}`.toLowerCase();
